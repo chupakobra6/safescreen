@@ -114,8 +114,14 @@ swift build
 
 ```bash
 cd /Users/igor/projects/safescreen
-swift test
+npm run test:swift
 ```
+
+Тестовый вход передаёт каталог фреймворков активного toolchain сгенерированному SwiftPM runner.
+В Command Line Tools runner может собраться без Swift Testing и завершиться без запуска тестов.
+Команда проверяет xUnit-отчёт и возвращает ошибку, если ни один тест не выполнен. Для одного
+набора передай `-- --filter <шаблон>`. Общая проверка `npm run check` использует этот же вход.
+[Как SwiftPM запускает Swift Testing на macOS](https://github.com/swiftlang/swift-testing/blob/main/Documentation/CommandlineDebugging.md).
 
 Собрать переносимый универсальный `.app` и ZIP-архив для Apple Silicon и Intel:
 
@@ -149,7 +155,7 @@ node --check Extensions/OverlayFocusGuard/background.js
 node --check tools/extension/start-dev-chrome.mjs
 node --check tools/extension/reload-focus-guard.mjs
 node -e 'JSON.parse(require("fs").readFileSync("Extensions/OverlayFocusGuard/manifest.json", "utf8")); console.log("manifest ok")'
-swift test --filter OverlayFocusGuardExtensionTests
+npm run test:swift -- --filter OverlayFocusGuardExtensionTests
 ```
 
 ## E2E-проверки
