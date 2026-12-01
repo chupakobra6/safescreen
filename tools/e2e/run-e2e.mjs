@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { copyFile, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { BlockedError, Reporter } from "./report.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,73 +31,6 @@ const appScenarios = [
   "persistence",
   "navigation"
 ];
-
-class BlockedError extends Error {
-  constructor(message, details = {}) {
-    super(message);
-    this.name = "BlockedError";
-    this.details = details;
-  }
-}
-
-class Reporter {
-  constructor() {
-    this.startedAt = new Date();
-    this.results = [];
-    this.lines = [];
-  }
-
-  log(message) {
-    const line = `[e2e] ${new Date().toISOString()} ${message}`;
-    this.lines.push(line);
-    console.log(line);
-  }
-
-  async step(name, fn) {
-    const startedAt = Date.now();
-    this.log(`start ${name}`);
-    try {
-      const details = await fn();
-      const result = { name, status: "pass", durationMs: Date.now() - startedAt, details: details || {} };
-      this.results.push(result);
-      this.log(`pass ${name} ${result.durationMs}ms`);
-      return result;
-    } catch (error) {
-      const status = error instanceof BlockedError ? "blocked" : "fail";
-      const result = {
-        name,
-        status,
-        durationMs: Date.now() - startedAt,
-        error: error.message,
-        details: error.details || {}
-      };
-      this.results.push(result);
-      this.log(`${status} ${name} ${result.durationMs}ms ${error.message}`);
-      return result;
-    }
-  }
-
-  async writeReports() {
-    await mkdir(logRoot, { recursive: true });
-    const stamp = this.startedAt.toISOString().replace(/[:.]/g, "-");
-    const payload = {
-      startedAt: this.startedAt.toISOString(),
-      finishedAt: new Date().toISOString(),
-      results: this.results
-    };
-    const jsonPath = path.join(logRoot, `e2e-${stamp}.json`);
-    const logPath = path.join(logRoot, `e2e-${stamp}.log`);
-    await writeFile(jsonPath, `${JSON.stringify(payload, null, 2)}\n`);
-    await writeFile(logPath, `${this.lines.join("\n")}\n`);
-    this.log(`wrote ${path.relative(repoRoot, jsonPath)}`);
-    this.log(`wrote ${path.relative(repoRoot, logPath)}`);
-    return { jsonPath, logPath };
-  }
-
-  exitCode() {
-    return this.results.some((result) => result.status === "fail") ? 1 : 0;
-  }
-}
 
 function parseArgs() {
   const argv = process.argv.slice(2);
@@ -984,7 +918,7 @@ end tell
 
 async function testUnitAndExtensionSyntax() {
   if (process.platform === "darwin") {
-    await mustRun("swift", ["test"]);
+    await mustRun("sh", ["tools/macos/test-swift.sh"]);
   } else if (process.platform === "win32") {
     await mustRun("dotnet", [
       "test",
@@ -1212,7 +1146,7 @@ async function testModifierHotKeys(server) {
     if (info.found) {
       const logs = overlay.output().stderr;
       if (!logs.includes("category=hotkey event=trigger side=left")) {
-        throw new BlockedError("macOS did not deliver the synthetic left modifier hotkey", inputStatus);
+        throw new BlockedError("macOS did not deliver the synthetic left modifier hotkey", { ...inputStatus, overlayStderr: logs });
       }
       throw new Error("left modifier hotkey triggered but did not hide overlay");
     }
@@ -1232,7 +1166,7 @@ async function testModifierHotKeys(server) {
     if (!info.found) {
       const logs = overlay.output().stderr;
       if (!logs.includes("category=hotkey event=trigger side=right")) {
-        throw new BlockedError("macOS did not deliver the synthetic right modifier hotkey", inputStatus);
+        throw new BlockedError("macOS did not deliver the synthetic right modifier hotkey", { ...inputStatus, overlayStderr: logs });
       }
       throw new Error("right modifier hotkey triggered but did not show overlay");
     }
@@ -1249,6 +1183,7 @@ async function testModifierHotKeys(server) {
       foregroundAfterShow
     };
   } catch (error) {
+    if (error instanceof BlockedError) throw error;
     throw new Error(`${error.message}\n${overlay.output().stderr}`);
   } finally {
     await overlay.stop();
@@ -1651,6 +1586,9 @@ async function testScreenSharePrivacy(server, keepChrome) {
 async function main() {
   const options = parseArgs();
   const usesOverlayApplication = options.appScenarios.size > 0 || options.screenShare;
+  if (!usesOverlayApplication && !options.checks && !options.extension && !options.reloadExtension) {
+    throw new Error("no E2E checks selected");
+  }
   const reporter = new Reporter();
   await mkdir(stateRoot, { recursive: true });
   const server = await startLocalServer();
@@ -1700,7 +1638,7 @@ async function main() {
     if (usesOverlayApplication) {
       await rm(overlayE2EProfile, { recursive: true, force: true });
     }
-    await reporter.writeReports();
+    await reporter.writeReports({ repoRoot, logRoot });
   }
 
   process.exitCode = reporter.exitCode();

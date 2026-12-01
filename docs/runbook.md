@@ -226,10 +226,12 @@ cd /Users/igor/projects/safescreen
 npm run e2e
 ```
 
-Если macOS или Chrome не выдали разрешение на screen recording/display capture, соответствующий
-шаг помечается как `blocked`, а не как успешная проверка. Hotkey/paste E2E требуют Accessibility
-trust для процесса, который отправляет синтетические mouse/keyboard events; без этого runner также
-пишет `blocked`.
+Если macOS или Chrome не выдали разрешение на screen recording/display capture, шаг получает
+статус `blocked`. Тот же статус получает hotkey/paste без Accessibility trust для процесса,
+который отправляет синтетические события. Код выхода `0` подтверждает прохождение всех выбранных
+шагов. `2` сообщает о блокере при отсутствии ошибок, `1` – об ошибке или пустом выборе. Блокеры
+и ошибки выполненных шагов остаются в отчёте. Для `--checks` на macOS используется тот же
+xUnit-вход Swift Testing, что и в `npm run test:swift`.
 
 ## Логи
 
