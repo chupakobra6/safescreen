@@ -49,7 +49,7 @@ WebView2 Runtime.
 ## Self-test
 
 Запустить published executable в режиме `--self-test` по канонической команде из
-[runbook](../docs/runbook.md#windows-publish-и-self-test).
+[runbook](../docs/runbook.md#архив-windows-publish-и-self-test).
 
 Успешный результат содержит четыре `PASS`:
 
