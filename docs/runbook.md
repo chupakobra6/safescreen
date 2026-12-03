@@ -60,8 +60,8 @@ npm run macos:install
 нужно добавлять заново. Перед заменой команда завершает ранее запущенную app-bundle версию, чтобы
 следующий клик в Dock всегда запускал свежий бинарник.
 
-Иконка приложения хранится в `Packaging/macOS/AppIcon.png`; готовый bundle получает нативный
-`Packaging/macOS/AppIcon.icns` через installer.
+Исходник иконки хранится в `Packaging/macOS/AppIcon.png`. Установка и сборка ZIP берут
+нативный ресурс `Packaging/macOS/AppIcon.icns` и `Info.plist` через одну команду упаковки.
 
 Собрать, установить и сразу запустить свежую версию:
 

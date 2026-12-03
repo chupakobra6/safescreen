@@ -3,14 +3,16 @@
 set -euo pipefail
 
 script_directory="${0:A:h}"
+script_name="${0:t}"
 repository_root="${script_directory:h:h}"
+source "$script_directory/app-bundle.sh"
 install_directory="${HOME}/Applications"
 application="${install_directory}/Overlay Browser.app"
 bundle_identifier="com.igor.safescreen.overlay-browser"
 launch_after_install=false
 
 usage() {
-  print -r -- "Usage: ${0:t} [--launch]"
+  print -r -- "Usage: $script_name [--launch]"
 }
 
 while (( $# > 0 )); do
@@ -48,25 +50,19 @@ staging_directory="$(mktemp -d "${install_directory}/.overlay-browser-install.XX
 staging_application="${staging_directory}/Overlay Browser.app"
 trap 'rm -rf "$staging_directory"' EXIT
 
-mkdir -p "$staging_application/Contents/MacOS" "$staging_application/Contents/Resources"
+build_number="$(date -u +%Y%m%d%H%M%S)"
+prepare_app_bundle "$staging_application" "$build_number"
 cp "$binary" "$staging_application/Contents/MacOS/OverlayBrowser"
 chmod 755 "$staging_application/Contents/MacOS/OverlayBrowser"
-cp "$repository_root/Packaging/macOS/Info.plist" "$staging_application/Contents/Info.plist"
-cp "$repository_root/Packaging/macOS/AppIcon.icns" \
-  "$staging_application/Contents/Resources/AppIcon.icns"
 
-build_number="$(date -u +%Y%m%d%H%M%S)"
 source_revision="$(git rev-parse --short HEAD)"
 if [[ -n "$(git status --short)" ]]; then
   source_revision="${source_revision}-dirty"
 fi
-plutil -replace CFBundleVersion -string "$build_number" "$staging_application/Contents/Info.plist"
 plutil -insert OverlayBrowserSourceRevision -string "$source_revision" \
   "$staging_application/Contents/Info.plist"
 
-xattr -cr "$staging_application"
-codesign --force --sign - --timestamp=none "$staging_application"
-codesign --verify --deep --strict "$staging_application"
+sign_app_bundle "$staging_application"
 
 icon_changed=true
 installed_icon="$application/Contents/Resources/AppIcon.icns"
