@@ -21,7 +21,7 @@
     "macos:install-and-launch": "tools/macos/install-dev-app.sh --launch",
     "extension:dev-chrome": "node tools/extension/start-dev-chrome.mjs",
     "extension:reload": "node tools/extension/reload-focus-guard.mjs",
-    "playwright:install": "playwright install chromium"
+    "playwright:install": "playwright install chromium --no-shell"
   },
   "devDependencies": {
     "playwright": "1.61.0"

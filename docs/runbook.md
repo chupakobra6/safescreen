@@ -26,8 +26,9 @@ npm run playwright:install
 
 `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install` ставит JS-зависимости без тяжелого скачивания
 браузера на этапе npm install. `npm run playwright:install` отдельно ставит совместимый Chrome for
-Testing для extension/screen-share automation. `CHROME_PATH` можно использовать как override, но
-обычный branded Google Chrome может игнорировать unpacked extension flags.
+Testing для extension/screen-share automation. Эти сценарии используют полный браузер с окном,
+поэтому команда пропускает отдельную загрузку Chromium Headless Shell. `CHROME_PATH` можно
+использовать как override, но обычный branded Google Chrome может игнорировать unpacked extension flags.
 
 ## Запуск
 
