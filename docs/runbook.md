@@ -148,13 +148,7 @@ plutil -p "$app/Contents/Info.plist"
 
 ```bash
 cd /Users/igor/projects/safescreen
-node --check Extensions/OverlayFocusGuard/page-guard.js
-node --check Extensions/OverlayFocusGuard/content.js
-node --check Extensions/OverlayFocusGuard/popup.js
-node --check Extensions/OverlayFocusGuard/background.js
-node --check tools/extension/start-dev-chrome.mjs
-node --check tools/extension/reload-focus-guard.mjs
-node -e 'JSON.parse(require("fs").readFileSync("Extensions/OverlayFocusGuard/manifest.json", "utf8")); console.log("manifest ok")'
+npm run check:extension
 npm run test:swift -- --filter OverlayFocusGuardExtensionTests
 ```
 
@@ -231,7 +225,8 @@ npm run e2e
 который отправляет синтетические события. Код выхода `0` подтверждает прохождение всех выбранных
 шагов. `2` сообщает о блокере при отсутствии ошибок, `1` – об ошибке или пустом выборе. Блокеры
 и ошибки выполненных шагов остаются в отчёте. Для `--checks` на macOS используется тот же
-xUnit-вход Swift Testing, что и в `npm run test:swift`.
+xUnit-вход Swift Testing, что и в `npm run test:swift`. Синтаксис расширения и его инструментов
+проверяется той же командой Node.js, что и в `npm run check:extension`.
 
 ## Логи
 

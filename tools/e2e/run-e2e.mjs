@@ -927,13 +927,7 @@ async function testUnitAndExtensionSyntax() {
       "Release"
     ]);
   }
-  await mustRun("node", ["--check", "Extensions/OverlayFocusGuard/page-guard.js"]);
-  await mustRun("node", ["--check", "Extensions/OverlayFocusGuard/content.js"]);
-  await mustRun("node", ["--check", "Extensions/OverlayFocusGuard/popup.js"]);
-  await mustRun("node", ["--check", "Extensions/OverlayFocusGuard/background.js"]);
-  await mustRun("node", ["--check", "tools/extension/start-dev-chrome.mjs"]);
-  await mustRun("node", ["--check", "tools/extension/reload-focus-guard.mjs"]);
-  await mustRun("node", ["-e", "JSON.parse(require('fs').readFileSync('Extensions/OverlayFocusGuard/manifest.json', 'utf8'));"]);
+  await mustRun(process.execPath, ["tools/extension/check.mjs"]);
   return {};
 }
 

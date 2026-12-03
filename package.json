@@ -2,9 +2,9 @@
   "name": "overlay-browser-tooling",
   "private": true,
   "scripts": {
-    "check": "npm run test:swift && npm run check:extension && node --test tools/e2e/report.test.mjs && zsh -n tools/macos/install-dev-app.sh && node --check tools/e2e/run-e2e.mjs && node --check tools/extension/start-dev-chrome.mjs && node --check tools/extension/reload-focus-guard.mjs",
+    "check": "npm run test:swift && npm run check:extension && node --test tools/e2e/report.test.mjs && zsh -n tools/macos/install-dev-app.sh && node --check tools/e2e/run-e2e.mjs",
     "test:swift": "sh tools/macos/test-swift.sh",
-    "check:extension": "node --check Extensions/OverlayFocusGuard/page-guard.js && node --check Extensions/OverlayFocusGuard/content.js && node --check Extensions/OverlayFocusGuard/popup.js && node --check Extensions/OverlayFocusGuard/background.js && node -e 'JSON.parse(require(\"fs\").readFileSync(\"Extensions/OverlayFocusGuard/manifest.json\", \"utf8\")); console.log(\"manifest ok\")'",
+    "check:extension": "node tools/extension/check.mjs",
     "e2e": "node tools/e2e/run-e2e.mjs --all",
     "e2e:app": "node tools/e2e/run-e2e.mjs --app",
     "e2e:app:notification": "node tools/e2e/run-e2e.mjs --scenario=notification",
