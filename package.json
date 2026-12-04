@@ -2,7 +2,7 @@
   "name": "overlay-browser-tooling",
   "private": true,
   "scripts": {
-    "check": "npm run test:swift && npm run check:extension && node --test tools/e2e/report.test.mjs && for script in tools/macos/app-bundle.sh tools/macos/install-dev-app.sh tools/macos/package-portable.sh; do zsh -n \"$script\" || exit; done && node --check tools/e2e/run-e2e.mjs",
+    "check": "npm run test:swift && npm run check:extension && node --test tools/e2e/report.test.mjs && for script in tools/macos/app-bundle.sh tools/macos/install-dev-app.sh tools/macos/package-portable.sh; do zsh -n \"$script\" || exit; done && node --check tools/e2e/run-e2e.mjs && zsh -f tools/macos/test-install-replacement.sh",
     "test:swift": "sh tools/macos/test-swift.sh",
     "check:extension": "node tools/extension/check.mjs",
     "e2e": "node tools/e2e/run-e2e.mjs --all",

@@ -92,8 +92,7 @@ for pid in "${running_pids[@]}"; do
   fi
 done
 
-rm -rf "$application"
-mv "$staging_application" "$application"
+swift "$script_directory/replace-app-bundle.swift" "$staging_application" "$application"
 
 launch_services_register="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 "$launch_services_register" -f "$application"
