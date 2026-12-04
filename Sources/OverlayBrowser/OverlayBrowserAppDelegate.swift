@@ -5,6 +5,7 @@ import OverlayBrowserWebKit
 
 final class OverlayBrowserAppDelegate: NSObject, NSApplicationDelegate {
     private let arguments: [String]
+    private let destinations: URLArgumentParser.StartupDestinations
     private var browserPanel: BrowserPanel?
     private var browserViewController: BrowserViewController?
     private var hotKeyController: HotKeyController?
@@ -12,8 +13,9 @@ final class OverlayBrowserAppDelegate: NSObject, NSApplicationDelegate {
     private var hostMonitorTimer: Timer?
     private let notificationController = OverlayNotificationController()
 
-    init(arguments: [String]) {
+    init(arguments: [String], destinations: URLArgumentParser.StartupDestinations) {
         self.arguments = arguments
+        self.destinations = destinations
     }
 
     deinit {
@@ -53,9 +55,7 @@ final class OverlayBrowserAppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupBrowserPanel() {
         let panel = BrowserPanel()
-        let viewController = BrowserViewController(
-            initialDestination: URLArgumentParser.destination(from: arguments)
-        )
+        let viewController = BrowserViewController(destinations: destinations)
 
         viewController.onInputModeChanged = { [weak panel] enabled in
             panel?.setInputMode(enabled)

@@ -16,6 +16,8 @@ const logRoot = path.join(repoRoot, "logs");
 const overlayE2EBundleIdentifier = "com.igor.safescreen.overlay-browser.e2e";
 const overlayE2EApplication = path.join(stateRoot, "Overlay Browser E2E.app");
 const overlayE2EExecutable = path.join(overlayE2EApplication, "Contents", "MacOS", "OverlayBrowser");
+const primaryFixturePath = "/primary-tab.html";
+const secondaryFixturePath = "/secondary-tab.html";
 const overlayE2EProfile = path.join(
   process.env.HOME,
   "Library",
@@ -256,7 +258,8 @@ async function startLocalServer() {
 
     const page = pages[url.pathname];
     if (page) {
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      events.push({ type: "fixture-request", path: url.pathname + url.search });
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       response.end(page);
       return;
     }
@@ -275,6 +278,8 @@ async function startLocalServer() {
 }
 
 const pages = {
+  [primaryFixturePath]: "<!doctype html><title>Overlay E2E primary tab</title>",
+  [secondaryFixturePath]: "<!doctype html><title>Overlay E2E secondary tab</title>",
   "/clipboard.html": `<!doctype html>
 <html>
 <head>
@@ -673,16 +678,31 @@ print(String(data: payloadData, encoding: .utf8)!)
   return JSON.parse(result.stdout);
 }
 
-async function startOverlay(url, env = {}) {
-  await ensureOverlayE2EApplication();
-  const args = [overlayE2EExecutable, "--overlay-helper"];
-  if (url) args.push(url);
-  return startApplicationProcess(args, env, true);
+async function startOverlay(server, primaryPath, env = {}) {
+  return startFixtureApplication(server, primaryPath, { helper: true, env });
 }
 
-async function startDockHost() {
+async function startFixtureApplication(server, primaryPath, { helper = false, env = {} } = {}) {
   await ensureOverlayE2EApplication();
-  return startApplicationProcess([overlayE2EExecutable], {}, false);
+  const startingEvent = server.events.length;
+  const args = [overlayE2EExecutable];
+  if (helper) args.push("--overlay-helper");
+  args.push(`${server.origin}${primaryPath}`, `--local-e2e-secondary-path=${secondaryFixturePath}`);
+  const application = await startApplicationProcess(args, env, helper);
+  const waitForFixtureTabs = async () => {
+    for (const fixturePath of [primaryPath, secondaryFixturePath]) {
+      await waitForServerEvent(server, (event, index) =>
+        index >= startingEvent && event.type === "fixture-request" && event.path === fixturePath
+      );
+    }
+  };
+  try {
+    if (helper) await waitForFixtureTabs();
+    return { ...application, waitForFixtureTabs };
+  } catch (error) {
+    await application.stop();
+    throw new Error(`${error.message} for startup tabs ${primaryPath} and ${secondaryFixturePath}\n${application.output().stderr}`);
+  }
 }
 
 async function startApplicationProcess(args, env, waitForWindow) {
@@ -931,10 +951,10 @@ async function testUnitAndExtensionSyntax() {
   return {};
 }
 
-async function testOverlaySmoke() {
+async function testOverlaySmoke(server) {
   const toastSnapshotPath = path.join(stateRoot, "hotkey-toast.png");
   await rm(toastSnapshotPath, { force: true });
-  const overlay = await startOverlay(undefined, {
+  const overlay = await startOverlay(server, primaryFixturePath, {
     OVERLAY_TOAST_SNAPSHOT_PATH: toastSnapshotPath
   });
   try {
@@ -960,8 +980,8 @@ async function testOverlaySmoke() {
     }
 
     let logs = overlay.output().stderr;
-    if (!logs.includes("event=initial-url") || !logs.includes("https://chatgpt.com/")) {
-      throw new Error("default ChatGPT navigation was not logged");
+    if (!logs.includes(`event=initial-url url=${server.origin}${primaryFixturePath}`)) {
+      throw new Error("primary fixture navigation was not logged");
     }
     if (!logs.includes("category=notification event=shown container=browser-page id=hotkeys")) {
       throw new Error("startup hotkey reminder was not shown inside the browser window");
@@ -995,7 +1015,7 @@ async function testOverlaySmoke() {
 async function testSystemScreenCapturePrivacy(server) {
   const activeCapturePath = path.join(stateRoot, "system-capture-overlay-visible.png");
   const hiddenCapturePath = path.join(stateRoot, "system-capture-overlay-closed.png");
-  const overlay = await startOverlay(`${server.origin}/overlay-marker.html`);
+  const overlay = await startOverlay(server, "/overlay-marker.html");
   let stopped = false;
   try {
     const info = await windowInfo(overlay.pid);
@@ -1076,8 +1096,8 @@ async function testSystemScreenCapturePrivacy(server) {
   }
 }
 
-async function testDockHostLifecycle() {
-  const host = await startDockHost();
+async function testDockHostLifecycle(server) {
+  const host = await startFixtureApplication(server, primaryFixturePath);
   let helperPID;
   try {
     const output = await waitForOutput(
@@ -1087,14 +1107,22 @@ async function testDockHostLifecycle() {
     const match = output.stderr.match(/event=helper-launched pid=(\d+)/);
     if (!match) throw new Error("helper PID was not logged by Dock host");
     helperPID = Number(match[1]);
+    await host.waitForFixtureTabs();
+    const startup = await waitForOutput(host, ({ stderr }) => stderr.includes("event=migration-skipped-noncanonical-bundle"));
+    const startupLoads = startup.stderr.split("\n")
+      .filter((line) => line.includes("category=navigation event=load "))
+      .map((line) => line.split(" url=").at(-1));
+    if (startupLoads.join("\n") !== [primaryFixturePath, secondaryFixturePath].map((path) => server.origin + path).join("\n")) {
+      throw new Error("host helper did not log exactly the two local startup navigations");
+    }
 
     const hostInfo = await runningApplicationInfo(host.pid);
-    if (!hostInfo.found || hostInfo.activationPolicy !== 0) {
+    if (!hostInfo.found || hostInfo.activationPolicy !== 0 || hostInfo.bundleIdentifier !== overlayE2EBundleIdentifier) {
       throw new Error(`expected regular Dock host, got ${JSON.stringify(hostInfo)}`);
     }
 
     const helperInfo = await runningApplicationInfo(helperPID);
-    if (!helperInfo.found || helperInfo.activationPolicy !== 1) {
+    if (!helperInfo.found || helperInfo.activationPolicy !== 1 || helperInfo.bundleIdentifier !== overlayE2EBundleIdentifier) {
       throw new Error(`expected accessory browser helper, got ${JSON.stringify(helperInfo)}`);
     }
 
@@ -1106,7 +1134,7 @@ async function testDockHostLifecycle() {
     await terminateApplication(host.pid);
     await waitForProcessExit(host.pid);
     await waitForProcessExit(helperPID);
-    return { hostPID: host.pid, helperPID, hostInfo, helperInfo, helperWindow };
+    return { hostPID: host.pid, helperPID, hostInfo, helperInfo, helperWindow, bothFixtureTabsLoaded: true, profileMigrationSkipped: true };
   } finally {
     await host.stop();
     if (helperPID) {
@@ -1126,7 +1154,7 @@ async function testModifierHotKeys(server) {
   }
 
   const foregroundTarget = await frontmostApplicationInfo();
-  const overlay = await startOverlay(`${server.origin}/clipboard.html`);
+  const overlay = await startOverlay(server, "/clipboard.html");
   try {
     let info = await windowInfo(overlay.pid);
     if (!info.found) throw new Error("overlay window not visible before hotkey");
@@ -1192,7 +1220,7 @@ async function testOverlayPaste(server) {
 
   const text = `overlay-e2e-paste-${Date.now()}`;
   const foregroundTarget = await frontmostApplicationInfo();
-  const overlay = await startOverlay(`${server.origin}/clipboard.html`);
+  const overlay = await startOverlay(server, "/clipboard.html");
   try {
     await waitForServerEvent(server, (event) => event.page === "clipboard" && event.type === "ready");
     await activateApplication(foregroundTarget.pid);
@@ -1234,7 +1262,7 @@ async function testOverlayPasswordPaste(server) {
 
   const text = `overlay-password-${Date.now()}`;
   const foregroundTarget = await frontmostApplicationInfo();
-  const overlay = await startOverlay(`${server.origin}/password.html`);
+  const overlay = await startOverlay(server, "/password.html");
   try {
     await waitForServerEvent(server, (event) => event.page === "password" && event.type === "ready");
     await activateApplication(foregroundTarget.pid);
@@ -1288,10 +1316,10 @@ async function testOverlayPasswordPaste(server) {
 
 async function testOverlayStoragePersistence(server) {
   const token = `overlay-e2e-storage-${Date.now()}`;
-  const writeURL = `${server.origin}/persistence.html?mode=write&token=${encodeURIComponent(token)}`;
-  const readURL = `${server.origin}/persistence.html?mode=read&token=${encodeURIComponent(token)}`;
+  const writePath = `/persistence.html?mode=write&token=${encodeURIComponent(token)}`;
+  const readPath = `/persistence.html?mode=read&token=${encodeURIComponent(token)}`;
 
-  let overlay = await startOverlay(writeURL);
+  let overlay = await startOverlay(server, writePath);
   try {
     const writeEvent = await waitForServerEvent(
       server,
@@ -1306,7 +1334,7 @@ async function testOverlayStoragePersistence(server) {
     await overlay.stop();
   }
 
-  overlay = await startOverlay(readURL);
+  overlay = await startOverlay(server, readPath);
   try {
     const readEvent = await waitForServerEvent(
       server,
@@ -1326,7 +1354,7 @@ async function testOverlayStoragePersistence(server) {
 }
 
 async function testOverlayPopupNavigation(server) {
-  const overlay = await startOverlay(`${server.origin}/popup.html`);
+  const overlay = await startOverlay(server, "/popup.html");
   try {
     await waitForServerEvent(
       server,
@@ -1504,7 +1532,7 @@ async function testScreenSharePrivacy(server, keepChrome) {
       throw new BlockedError("display capture was not granted by browser or macOS", capture);
     }
 
-    overlay = await startOverlay(`${server.origin}/overlay-marker.html`);
+    overlay = await startOverlay(server, "/overlay-marker.html");
     const overlayInfo = await windowInfo(overlay.pid);
     if (!overlayInfo.found) throw new Error("overlay marker window not found");
     const bounds = overlayInfo.bounds;
@@ -1596,10 +1624,10 @@ async function main() {
       await reporter.step("unit-and-extension-syntax", testUnitAndExtensionSyntax);
     }
     if (options.appScenarios.has("lifecycle")) {
-      await reporter.step("dock-host-lifecycle", testDockHostLifecycle);
+      await reporter.step("dock-host-lifecycle", () => testDockHostLifecycle(server));
     }
     if (options.appScenarios.has("notification")) {
-      await reporter.step("overlay-startup-notification", testOverlaySmoke);
+      await reporter.step("overlay-startup-notification", () => testOverlaySmoke(server));
     }
     if (options.appScenarios.has("privacy")) {
       await reporter.step("system-screen-capture-overlay-exclusion", () => testSystemScreenCapturePrivacy(server));

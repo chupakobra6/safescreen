@@ -156,8 +156,10 @@ npm run test:swift -- --filter OverlayFocusGuardExtensionTests
 
 ## E2E-проверки
 
-Основной E2E-runner поднимает локальный HTTP-сервер с тестовыми страницами, собирает приложение,
-запускает overlay в отдельном test bundle/profile, проверяет window privacy, Dock activation
+Основной E2E-runner поднимает локальный HTTP-сервер с тестовыми страницами, собирает приложение
+и запускает overlay в отдельном test bundle/profile. При запуске обе вкладки загружают страницы
+одного тестового сервера на `127.0.0.1`. Runner проверяет, что сервер получил оба запроса.
+Сценарии проверяют window privacy, Dock activation
 policy, lifecycle пары Dock host/browser helper, embedded toast appearance/auto-dismiss, hotkeys,
 native `Command+V` в contenteditable и password fields, сохранение foreground PID,
 cookie/localStorage после полного рестарта,

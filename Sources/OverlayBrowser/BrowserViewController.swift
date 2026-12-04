@@ -7,7 +7,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate, WKNavi
     var onInputModeChanged: ((Bool) -> Void)?
     var onSessionNeedsSignIn: ((BrowserServiceTab) -> Void)?
 
-    private let initialDestination: StartDestination
+    private let destinations: URLArgumentParser.StartupDestinations
     private var observations: [NSKeyValueObservation] = []
     private var activeTab = BrowserServiceTab.chatGPT
     private var sessionStates: [BrowserServiceTab: BrowserSessionState] = [
@@ -99,8 +99,8 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate, WKNavi
         return view
     }
 
-    init(initialDestination: StartDestination) {
-        self.initialDestination = initialDestination
+    init(destinations: URLArgumentParser.StartupDestinations) {
+        self.destinations = destinations
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -284,7 +284,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate, WKNavi
     }
 
     private func loadInitialDestinations() {
-        switch initialDestination {
+        switch destinations.primary {
         case .url(let url):
             AppLog.info(.navigation, "initial-url", ["url": url.absoluteString])
             load(url: url, in: chatGPTWebView, tab: .chatGPT)
@@ -292,7 +292,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate, WKNavi
             AppLog.warning(.navigation, "initial-fallback")
             chatGPTWebView.loadHTMLString(StartPage.html, baseURL: nil)
         }
-        load(url: BrowserServiceTab.aiStudio.defaultURL, in: aiStudioWebView, tab: .aiStudio)
+        load(url: destinations.secondary, in: aiStudioWebView, tab: .aiStudio)
     }
 
     private func enterInputMode() {
