@@ -16,16 +16,24 @@ swift --version
 xcode-select -p
 ```
 
-Установить Node tooling для E2E:
+Версии Node.js и npm заданы в `.node-version` и `packageManager`. Если локальные версии отличаются, из корня проекта откройте оболочку с закреплёнными версиями. Команда использует кэш npm и не меняет системный Node.js:
+
+```sh
+npm exec --yes --prefer-offline --package="node@$(cat .node-version)" --package="$(node -p "require('./package.json').packageManager")" -- sh
+```
+
+Выполняйте `npm ci` при первом запуске, после изменения зависимостей или для восстановления установки. При обычной сборке и проверке используйте готовый `node_modules`.
+
+Для первого запуска E2E с расширением или демонстрацией экрана:
 
 ```bash
 cd /Users/igor/projects/safescreen
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
+npm ci
 npm run playwright:install
 ```
 
-`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install` ставит JS-зависимости без тяжелого скачивания
-браузера на этапе npm install. `npm run playwright:install` отдельно ставит совместимый Chrome for
+`npm ci` ставит JS-зависимости из lockfile. После установки или смены версии Playwright
+`npm run playwright:install` отдельно ставит совместимый Chrome for
 Testing для extension/screen-share automation. Эти сценарии используют полный браузер с окном,
 поэтому команда пропускает отдельную загрузку Chromium Headless Shell. `CHROME_PATH` можно
 использовать как override, но обычный branded Google Chrome может игнорировать unpacked extension flags.

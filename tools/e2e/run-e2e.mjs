@@ -1372,7 +1372,7 @@ async function importPlaywright() {
     return await import("playwright");
   } catch (error) {
     throw new BlockedError(
-      "Playwright package is not available. Run via: npx --yes --package playwright node tools/e2e/run-e2e.mjs --all",
+      "Playwright package is not available. Run npm ci in the repository root, then retry the selected scenario.",
       { cause: error.message }
     );
   }
