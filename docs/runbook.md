@@ -113,6 +113,10 @@ Dock host и browser helper, затем убирает indicator.
 
 ## Сборка и тесты
 
+Из корня проекта запустите `make check`. Команда вызывает `npm run check`: SwiftPM собирает
+код и запускает тесты, затем проверяются расширение, инструменты E2E и замена тестового
+пакета приложения во временном каталоге. Установленное приложение не меняется.
+
 Собрать:
 
 ```bash
@@ -130,7 +134,7 @@ npm run test:swift
 Тестовый вход передаёт каталог фреймворков активного toolchain сгенерированному SwiftPM runner.
 В Command Line Tools runner может собраться без Swift Testing и завершиться без запуска тестов.
 Команда проверяет xUnit-отчёт и возвращает ошибку, если ни один тест не выполнен. Для одного
-набора передай `-- --filter <шаблон>`. Общая проверка `npm run check` использует этот же вход.
+набора передай `-- --filter <шаблон>`.
 [Как SwiftPM запускает Swift Testing на macOS](https://github.com/swiftlang/swift-testing/blob/main/Documentation/CommandlineDebugging.md).
 
 Собрать переносимый универсальный `.app` и ZIP-архив для Apple Silicon и Intel:
