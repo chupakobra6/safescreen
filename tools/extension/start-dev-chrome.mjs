@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { constants, access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,43 +21,15 @@ function hasArg(name) {
   return process.argv.includes(name);
 }
 
-async function fileExists(candidate) {
-  try {
-    await access(candidate);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-async function playwrightChromiumExecutablePath() {
-  try {
-    const playwright = await import("playwright");
-    const candidate = playwright.chromium.executablePath();
-    return await fileExists(candidate) ? candidate : null;
-  } catch (_) {
-    return null;
-  }
-}
-
 async function chromeExecutablePath() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const playwrightPath = await playwrightChromiumExecutablePath();
-  if (playwrightPath) return playwrightPath;
-
-  const candidates = process.platform === "win32"
-    ? [
-        path.join(process.env.PROGRAMFILES || "", "Google", "Chrome", "Application", "chrome.exe"),
-        path.join(process.env["PROGRAMFILES(X86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
-        path.join(process.env.LOCALAPPDATA || "", "Google", "Chrome", "Application", "chrome.exe")
-      ]
-    : ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
-
-  for (const candidate of candidates) {
-    if (candidate && await fileExists(candidate)) return candidate;
+  const executable = process.env.CHROME_PATH || (await import("playwright")).chromium.executablePath();
+  try {
+    await access(executable, constants.X_OK);
+  } catch {
+    const hint = process.env.CHROME_PATH ? "Check CHROME_PATH." : "Run npm run playwright:install.";
+    throw new Error(`Cannot run ${executable}. ${hint}`);
   }
-
-  throw new Error("Chrome/Chromium executable was not found. Run npm run playwright:install or set CHROME_PATH.");
+  return executable;
 }
 
 function log(event, fields = {}) {
@@ -123,6 +95,7 @@ async function main() {
     `--disable-extensions-except=${extensionRoot}`,
     `--load-extension=${extensionRoot}`,
     "--disable-features=DisableLoadExtensionCommandLineSwitch",
+    "--disable-component-extensions-with-background-pages",
     "--no-first-run",
     "--no-default-browser-check",
     url

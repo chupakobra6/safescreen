@@ -32,11 +32,11 @@ npm ci
 npm run playwright:install
 ```
 
-`npm ci` ставит JS-зависимости из lockfile. После установки или смены версии Playwright
-`npm run playwright:install` отдельно ставит совместимый Chrome for
-Testing для extension/screen-share automation. Эти сценарии используют полный браузер с окном,
-поэтому команда пропускает отдельную загрузку Chromium Headless Shell. `CHROME_PATH` можно
-использовать как override, но обычный branded Google Chrome может игнорировать unpacked extension flags.
+`npm ci` ставит JS-зависимости из lockfile. После смены версии Playwright или очистки
+кеша повторите `npm run playwright:install`. Команда устанавливает полный Chrome for Testing
+для расширения и демонстрации экрана без Chromium Headless Shell и не удаляет другие браузеры.
+Для другого исполняемого файла задайте `CHROME_PATH`. Автоматической подмены на системный
+Google Chrome нет – он может игнорировать флаги загрузки распакованного расширения.
 
 ## Запуск
 
